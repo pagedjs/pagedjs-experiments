@@ -39,22 +39,17 @@ class fillpage extends Paged.Handler {
 
   //when creating the page, check if there is something in the array, and put it on the page if there is enough room on the page
   async onPageLayout(page, Token, layout) {
-    if (this.putThatFirst.length > 1) {
-      while (this.putThatFirst.length > 1) {
+    //insert the element at the beginning of a page if it’s not used elsewhere
+    if (this.putThatFirst.length > 0) {
+      while (this.putThatFirst.length > 0) {
         // get the first element while removing it from the array
         const elem = this.putThatFirst.shift();
-
+        elem.style.display = "block";
+        elem.classList.remove(fillPageClass);
         //put the element on the page
-
-        // check if there is enough room to put the element, and make sure that it’s not a continuted figure,
-        console.log("elem", elem);
+        page.insertAdjacentElement("afterbegin", elem);
       }
     }
-  }
-
-  // before parsed put the fig number as a span in the title for each figure (if it has h2/h3/h4)
-  beforeParsed(content) {
-    tagFigure(content);
   }
 
   //find from the css the element you wanna have automatic filling page
@@ -83,10 +78,6 @@ class fillpage extends Paged.Handler {
         });
       });
     }
-  }
-
-  async layoutNode(node) {
-    // checkHeight(node);
   }
 
   renderNode(node, sourcenode, layout) {
@@ -118,13 +109,33 @@ class fillpage extends Paged.Handler {
     // check if the page has no element that need to be laid out (ie not filled yet)
     if (!oldpage.element.querySelector(`.${fillPageClass}`)) return;
 
+    let toPutOnThePage = oldpage.element.querySelectorAll(`.${fillPageClass}`);
+
+    // get the total height of all the thing to push to the next page
+    let totalHeight = 0;
+    [...toPutOnThePage].map((e) => {
+      totalHeight += Number(e.dataset.computedHeight);
+    });
+
+    if (
+      totalHeight /
+        oldpage.element.querySelector(".pagedjs_page_content").offsetHeight >
+      0.7
+    ) {
+      pushItToNextFullPage(
+        pageFragment,
+        oldpage,
+        this.chunker,
+        this.putThatFirst,
+      );
+    } else {
+      // put all the elements to the use on nextpage array
+      this.putThatFirst = [...toPutOnThePage];
+    }
+
+    // sum of all the element to put on the next pages
+
     // otherwise push it to the next full page push it to the next page
-    pushItToNextFullPage(
-      pageFragment,
-      oldpage,
-      this.chunker,
-      this.putThatFirst,
-    );
     // }
   }
 
@@ -182,7 +193,6 @@ async function pushItToNextFullPage(
 
     //if the last page contains the classsName of an added page
     if (lastpage.classList.contains("pagedjs_pagedjs-filler_page")) {
-      // console.log(lastpage);
       // a page exist with a filler class
       //show the element hidden before
       element.style.display = "block";
@@ -193,8 +203,6 @@ async function pushItToNextFullPage(
         lastpage.querySelector(".pagedjs_page_content"),
       );
       const elementHeight = await getHeightOfHiddenElement(element);
-
-      // console.log(remainingSpace, elementHeight, element);
 
       // if there is enough space, put the block
       if (remainingSpace > elementHeight && !element.dataset.continuedMain) {
@@ -354,8 +362,6 @@ function getLastBlockOffsetBottom(element) {
     // Recursively check nested elements
     const nestedBlockOffsetBottom = getLastBlockOffsetBottom(child);
     if (nestedBlockOffsetBottom > lastBlockOffsetBottom) {
-      console.log(nestedBlockOffsetBottom);
-      console.log(lastBlockOffsetBottom);
       lastBlockOffsetBottom = nestedBlockOffsetBottom;
     }
     // }
@@ -365,10 +371,8 @@ function getLastBlockOffsetBottom(element) {
   return lastBlockOffsetBottom;
 }
 async function getRemainingSpaceOnPage(page, security = 40) {
-  // console.log(page);
   const parentHeight = parseInt(window.getComputedStyle(page).height);
   let result = parentHeight - getLastBlockOffsetBottom(page) - security;
-  // console.log("result", result);
   return result;
 }
 
@@ -401,7 +405,6 @@ function tagFigure(content) {
         captionLength = captionLength + el.textContent.length;
       });
 
-    // console.log(figure.id, captionLength);
     if (captionLength < 800 && captionLength >= 500) {
       figure.classList.add("shortcaption");
     } else if (captionLength < 500) {
@@ -454,8 +457,6 @@ async function calculateDesiredWidthPercentages(images) {
     const widthPercentage = (image.width / largestWidth) * 100;
     image.setAttribute("data-desired-width", widthPercentage);
     // image.style.maxWidth = `${Math.round(widthPercentage)}%`;
-
-    // console.log(widthPercentage);
 
     let maxwidth;
 
@@ -558,7 +559,6 @@ function cleanupPages() {
       addedElements.forEach((addedEl) => {
         // only do it if there is a figure before
         if (addedEl.previousElementSibling) {
-          console.log(addedEl);
           addedEl.previousElementSibling.insertAdjacentElement(
             "beforeend",
             addedEl.querySelector("img"),
@@ -628,7 +628,7 @@ function cleanupPages() {
   });
 }
 
-async function checkHeight(node) {
+async function checkHeight(node, security = 40) {
   if (
     node.nodeType !== Node.ELEMENT_NODE ||
     !node.classList.contains(fillPageClass)
@@ -661,14 +661,21 @@ async function checkHeight(node) {
     page.getBoundingClientRect().bottom + prevElMargins,
   );
 
-  const remainingSpace = pageBottom - prevBottom;
+  node.dataset.computedHeight = Number(nodeHeight) + Number(prevElMargins);
+
+  const remainingSpace = pageBottom - prevBottom - security;
+  console.log(nodeHeight, remainingSpace, nodeHeight < remainingSpace);
 
   if (nodeHeight < remainingSpace) {
     node.style.display = "block";
     node.classList.remove(fillPageClass);
     node.classList.add("keep");
-
     // Force the browser to calculate the new geometry.
     node.getBoundingClientRect();
+  } else {
+    // node.style.display = "none";
+    // console.log("tamere");
+    // node.remove();
+    // //keep goin, remove the thing from the flow
   }
 }
