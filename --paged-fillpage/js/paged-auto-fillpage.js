@@ -653,7 +653,13 @@ async function checkHeight(node) {
   if (!page) return;
 
   const prevBottom = prevElement.getBoundingClientRect().bottom;
-  const pageBottom = page.getBoundingClientRect().bottom;
+  //add margins to the element to make sure it will be fine
+  let prevElMargins =
+    parseFloat(window.getComputedStyle(prevElement).marginTop) +
+    parseFloat(window.getComputedStyle(prevElement).marginBottom);
+  const pageBottom = Math.ceil(
+    page.getBoundingClientRect().bottom + prevElMargins,
+  );
 
   const remainingSpace = pageBottom - prevBottom;
 
