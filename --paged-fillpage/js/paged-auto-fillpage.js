@@ -120,7 +120,7 @@ class fillpage extends Paged.Handler {
     if (
       totalHeight /
         oldpage.element.querySelector(".pagedjs_page_content").offsetHeight >
-      0.7
+      0.85
     ) {
       pushItToNextFullPage(
         pageFragment,
