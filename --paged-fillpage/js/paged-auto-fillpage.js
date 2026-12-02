@@ -44,33 +44,10 @@ class fillpage extends Paged.Handler {
         // get the first element while removing it from the array
         const elem = this.putThatFirst.shift();
 
+        //put the element on the page
+
         // check if there is enough room to put the element, and make sure that it’s not a continuted figure,
         console.log("elem", elem);
-
-        // if its an element that has continued figure, move it on the next page by default
-        // should be in elife code as it’s not something on pagedfill to do.
-        if (elem.dataset.continuedMain) {
-          this.needPage.push(elem);
-          return;
-        } else if (elem.classList.includes("continuedContent")) {
-          console.log(elem);
-          this.needPage.push(elem);
-          return;
-        } else if (
-          (await getHeightOfHiddenElement(elem)) <
-          (await getRemainingSpaceOnPage(page))
-        ) {
-          // check if there is enough room, otherwise add a page
-
-          elem.className = "added-fig-post";
-          elem.style.marginBottom = "17px";
-          page.insertAdjacentHTML(
-            "afterbegin",
-            `<figure class="internalfig">${elem.innerHTML}</figure>`,
-          );
-        } else {
-          this.needPage.push(elem);
-        } // then check if there is enough room on the page, other wise add a new one
       }
     }
   }
@@ -119,8 +96,15 @@ class fillpage extends Paged.Handler {
 
   // for column safety
   async finalizePage(pageFragment, oldpage) {
-    // if (pageFragment.classList.contains("pagedjs_pagedjs-filler_page"))
-    //   return;
+    // TODO BEFORE BRINGING BACK THE FINALIZEPAGE let’s not do that too quickly
+    // this is where you put element on different block:
+    // if the fillpage element are more than 80% of the height of the page, just push it to the PUSH to next page.
+    // otherwise, just put it at the beginning of the next page
+    // return;
+    //
+    // if the element is bigger than the page, just put it on a full page
+    // if the page is already a filler, just keep going
+    if (pageFragment.classList.contains("pagedjs_pagedjs-filler_page")) return;
 
     // if (this.needPage.length > 1) {
     // while (this.needPage.length > 1) {
@@ -131,13 +115,10 @@ class fillpage extends Paged.Handler {
     // }
     // } else {
 
-    // if the page has no element with the fillpageclass
+    // check if the page has no element that need to be laid out (ie not filled yet)
     if (!oldpage.element.querySelector(`.${fillPageClass}`)) return;
 
-    // console.log("page without anything to push to the nextpage");
-    // else push that element to next full page
-    // console.log("pushing");
-    // push it to the next page
+    // otherwise push it to the next full page push it to the next page
     pushItToNextFullPage(
       pageFragment,
       oldpage,
