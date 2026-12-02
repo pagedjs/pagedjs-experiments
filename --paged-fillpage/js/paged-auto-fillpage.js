@@ -1,5 +1,6 @@
 // this script wil put any element with the property
-// `position: fill page` on its own page while keeping the rest of the content flowing.
+// `position: fill page`
+// on its own page while keeping the rest of the content flowing.
 //
 // use:
 //
@@ -12,9 +13,7 @@
 // ---===---===---
 //
 // the pagedjs-fillpage template is created by the script to manage the layout of the fullpage layout
-//
-//this will try to fill up the page with any image coming up from the content
-//
+// this will try to fill up the page with any image coming up from the content
 //
 //
 
@@ -38,6 +37,7 @@ class fillpage extends Paged.Handler {
     this.needPage = [];
   }
 
+  //when creating the page, check if there is something in the array, and put it on the page if there is enough room on the page
   async onPageLayout(page, Token, layout) {
     if (this.putThatFirst.length > 1) {
       while (this.putThatFirst.length > 1) {
@@ -97,36 +97,24 @@ class fillpage extends Paged.Handler {
     //if you want to have a ratio of the images used
     await calculateDesiredWidthPercentages(parsed.querySelectorAll(" img"));
 
-    //find from the css the element you wanna have  full page
+    //find from the css the element you wanna have  fill the  page
     if (("this", this.fillPageElements)) {
       this.fillPageElements.forEach((selector) => {
         parsed.querySelectorAll(selector).forEach((el) => {
-          // else add fill page class and hide the element
           el.classList.add(fillPageClass);
-          // hiding the element hsould be done when trying to add it on the page if there isnt enough room
-          // el.style.display = "none";
+          el.style.display = "none";
         });
       });
     }
   }
 
-  //check if there is enough room on the page, or move it around
   async layoutNode(node) {
-    if (node.classList?.contains(fillPageClass)) {
-      let nodeHeight = await getHeightOfHiddenElement(node);
+    // checkHeight(node);
+  }
 
-      const lastpage = getLastPage();
-      const remainingSpace = await getRemainingSpaceOnPage(lastpage);
-
-      // node.classList.remove(fillPageClass);
-      node.style.display = "none";
-
-      //cehck the remaining space, if there is enough space, remove the class
-
-      if (nodeHeight < remainingSpace) {
-        // node.classList.remove(fillPageClass);
-      }
-    }
+  renderNode(node, sourcenode, layout) {
+    // if the element is small than the remaining space, keepit where it supposed to go
+    checkHeight(node);
   }
 
   // for column safety
@@ -160,8 +148,9 @@ class fillpage extends Paged.Handler {
   }
 
   afterRendered(pages) {
+    // this is where you clean up the page and fix the height of the image / content.
+    // i believe that some css should take care of this, so let’s not use that now
     return;
-    postClean();
   }
 }
 
@@ -370,37 +359,32 @@ function getLastBlockOffsetBottom(element) {
   for (let i = children.length - 1; i >= 0; i--) {
     const child = children[i];
 
-    const style = window.getComputedStyle(child);
+    // Check if the child is a block-level element (by checking it’s display)
+    const display = window.getComputedStyle(child).display;
+    // if (display === "block") {
+    // Calculate the cumulative offset bottom
+    const childOffsetBottom = child.offsetTop + child.offsetHeight;
 
-    const isBlock =
-      style.display === "block" ||
-      style.display === "flex" ||
-      style.display === "grid" ||
-      style.display === "flow-root" ||
-      style.display === "table";
-
-    if (isBlock) {
-      // Calculate the cumulative offset bottom
-      const childOffsetBottom = child.offsetTop + child.offsetHeight;
-
-      // Update the last block offset bottom if it's greater
-      if (childOffsetBottom > lastBlockOffsetBottom) {
-        lastBlockOffsetBottom = childOffsetBottom;
-      }
+    // Update the last block offset bottom if it's greater
+    if (childOffsetBottom > lastBlockOffsetBottom) {
+      lastBlockOffsetBottom = childOffsetBottom;
     }
 
     // Recursively check nested elements
     const nestedBlockOffsetBottom = getLastBlockOffsetBottom(child);
     if (nestedBlockOffsetBottom > lastBlockOffsetBottom) {
+      console.log(nestedBlockOffsetBottom);
+      console.log(lastBlockOffsetBottom);
       lastBlockOffsetBottom = nestedBlockOffsetBottom;
     }
+    // }
   }
 
   // return the offset bottom in px (number)
   return lastBlockOffsetBottom;
 }
 async function getRemainingSpaceOnPage(page, security = 40) {
-  console.log("the page", page);
+  // console.log(page);
   const parentHeight = parseInt(window.getComputedStyle(page).height);
   let result = parentHeight - getLastBlockOffsetBottom(page) - security;
   // console.log("result", result);
@@ -581,7 +565,8 @@ async function putOnPage(element, page) {
   }
 }
 
-function postClean() {
+// last set of stuff to clean up the size of the elements
+function cleanupPages() {
   document.querySelectorAll(".pagedjs_pagedjs-filler_page").forEach((page) => {
     // check if the page has only one figure
     if (page.querySelectorAll("figure").length > 1) {
@@ -660,4 +645,43 @@ function postClean() {
     //set all page filler as grid
     page.classList.add("page-grid");
   });
+}
+
+async function checkHeight(node) {
+  if (
+    node.nodeType !== Node.ELEMENT_NODE ||
+    !node.classList.contains(fillPageClass)
+  ) {
+    return;
+  }
+
+  const nodeHeight = await getHeightOfHiddenElement(node);
+
+  const prevSibling = node.previousElementSibling;
+
+  if (!prevSibling) return;
+
+  const prevElement = prevSibling.dataset.ref
+    ? document.querySelector(`[data-ref="${prevSibling.dataset.ref}"]`)
+    : prevSibling;
+
+  if (!prevElement) return;
+
+  const page = prevElement.closest(".pagedjs_page_content");
+
+  if (!page) return;
+
+  const prevBottom = prevElement.getBoundingClientRect().bottom;
+  const pageBottom = page.getBoundingClientRect().bottom;
+
+  const remainingSpace = pageBottom - prevBottom;
+
+  if (nodeHeight < remainingSpace) {
+    node.style.display = "block";
+    node.classList.remove(fillPageClass);
+    node.classList.add("keep");
+
+    // Force the browser to calculate the new geometry.
+    node.getBoundingClientRect();
+  }
 }

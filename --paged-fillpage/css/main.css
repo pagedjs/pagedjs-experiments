@@ -20,7 +20,9 @@ section {
 
 figure {
   border: 1px solid green;
-  position: fill-page;
+  width: 100%;
+  padding: 0;
+  margin: 0;
 }
 
 #fig1 {
@@ -37,11 +39,19 @@ img {
   object-fit: contain;
 }
 
-.pagedjs-fill-next-page {
-  /* display: none; */
-}
-
 /* //we want to add this to pagedjs everywhere! */
 .pagedjs_page_content > div {
   display: flow-root;
+}
+
+#fig2,
+#fig3,
+#fig4 {
+  position: fill-page;
+  height: 60mm;
+}
+
+#fig1 {
+  position: fill-page;
+  height: 60mm;
 }
