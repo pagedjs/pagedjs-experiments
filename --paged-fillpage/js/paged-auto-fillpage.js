@@ -34,21 +34,22 @@ class fillpage extends Paged.Handler {
     this.fillPageElements = [];
     this.pushToNextPage = [];
     this.putThatFirst = [];
-    this.needPage = [];
+    this.needFullPage = [];
   }
 
   //when creating the page, check if there is something in the array, and put it on the page if there is enough room on the page
   async onPageLayout(page, Token, layout) {
+    console.log(this.putThatFirst);
     //insert the element at the beginning of a page if it’s not used elsewhere
     if (this.putThatFirst.length > 0) {
-      while (this.putThatFirst.length > 0) {
-        // get the first element while removing it from the array
-        const elem = this.putThatFirst.shift();
-        elem.style.display = "block";
-        elem.classList.remove(fillPageClass);
-        //put the element on the page
-        page.insertAdjacentElement("afterbegin", elem);
-      }
+      //put the first one, then check the remaining space, then put the next one.
+      // get the first element while removing it from the array
+      const elem = this.putThatFirst.shift();
+      elem.style.display = "block";
+      elem.classList.remove(fillPageClass);
+      console.log(elem);
+      //put the element on the page
+      page.insertAdjacentElement("afterbegin", elem);
     }
   }
 
@@ -67,7 +68,7 @@ class fillpage extends Paged.Handler {
     await addWidthHeightToImg(parsed);
 
     //if you want to have a ratio of the images used
-    await calculateDesiredWidthPercentages(parsed.querySelectorAll(" img"));
+    // await calculateDesiredWidthPercentages(parsed.querySelectorAll(" img"));
 
     //find from the css the element you wanna have  fill the  page
     if (("this", this.fillPageElements)) {
@@ -82,61 +83,22 @@ class fillpage extends Paged.Handler {
 
   renderNode(node, sourcenode, layout) {
     // if the element is small than the remaining space, keepit where it supposed to go
-    checkHeight(node);
+    checkHeight(node, 40, this.putThatFirst);
   }
 
   // for column safety
   async finalizePage(pageFragment, oldpage) {
-    // TODO BEFORE BRINGING BACK THE FINALIZEPAGE let’s not do that too quickly
-    // this is where you put element on different block:
-    // if the fillpage element are more than 80% of the height of the page, just push it to the PUSH to next page.
-    // otherwise, just put it at the beginning of the next page
-    // return;
-    //
-    // if the element is bigger than the page, just put it on a full page
-    // if the page is already a filler, just keep going
-    if (pageFragment.classList.contains("pagedjs_pagedjs-filler_page")) return;
-
-    // if (this.needPage.length > 1) {
-    // while (this.needPage.length > 1) {
-    //   const elem = this.needPage.shift()
-    //   elem.style.display = "block"
-    //   let newPage = this.chunker.addPage();
-    //   newPage.element.querySelector(".pagedjs_page_content").insertAdjacentElement("afterbegin", elem);
-    // }
-    // } else {
-
-    // check if the page has no element that need to be laid out (ie not filled yet)
-    if (!oldpage.element.querySelector(`.${fillPageClass}`)) return;
-
-    let toPutOnThePage = oldpage.element.querySelectorAll(`.${fillPageClass}`);
-
-    // get the total height of all the thing to push to the next page
-    let totalHeight = 0;
-    [...toPutOnThePage].map((e) => {
-      totalHeight += Number(e.dataset.computedHeight);
-    });
+    //check here if you can fit the first 2 or 3 element on the page and you create a page with all of them, otherwise,do nothing
 
     if (
-      totalHeight /
-        oldpage.element.querySelector(".pagedjs_page_content").offsetHeight >
-      0.85
+      this.putThatFirst.length > 0 &&
+      this.putThatFirst[0].classList.contains("needFullPage")
     ) {
-      pushItToNextFullPage(
-        pageFragment,
-        oldpage,
-        this.chunker,
-        this.putThatFirst,
-      );
-    } else {
-      // put all the elements to the use on nextpage array
-      this.putThatFirst = [...toPutOnThePage];
+      let el = this.putThatFirst.shift();
+      el.style.display = "block";
+      // one element needs it own page!
+      putElementOnItsOwnPage(el, this.chunker);
     }
-
-    // sum of all the element to put on the next pages
-
-    // otherwise push it to the next full page push it to the next page
-    // }
   }
 
   afterRendered(pages) {
@@ -547,88 +509,7 @@ async function putOnPage(element, page) {
   }
 }
 
-// last set of stuff to clean up the size of the elements
-function cleanupPages() {
-  document.querySelectorAll(".pagedjs_pagedjs-filler_page").forEach((page) => {
-    // check if the page has only one figure
-    if (page.querySelectorAll("figure").length > 1) {
-      // check if there is a continued element, link them together
-
-      let addedElements = page.querySelectorAll(".continuedContent");
-
-      addedElements.forEach((addedEl) => {
-        // only do it if there is a figure before
-        if (addedEl.previousElementSibling) {
-          addedEl.previousElementSibling.insertAdjacentElement(
-            "beforeend",
-            addedEl.querySelector("img"),
-          );
-          addedEl.remove();
-        }
-      });
-
-      let figures = page.querySelectorAll("figure");
-
-      figures.forEach((fig) => {
-        // reorder images and captions
-        fig.classList.add("finishes2");
-        fig.insertAdjacentElement("beforeend", fig.querySelector("figcaption"));
-      });
-    } else if (page.querySelectorAll("figure").length < 2) {
-      // try to show everything so the cal is good
-      // page.querySelector(".pagedjs_page_content").style.overflow =
-      //   "visible";
-
-      page.querySelector("figure").classList.add("finishes");
-
-      // fix the height of elements
-      //get page height,
-      const pageHeight = page.querySelector(
-        ".pagedjs_page_content",
-      ).offsetHeight;
-
-      const figureHeight = page.querySelector("figure").offsetHeight;
-
-      //make image bigger if the page has more roome
-      if (figureHeight > pageHeight) {
-        let img = page.querySelector(" figure > img");
-
-        let captionHeight = page.querySelector("figcaption")
-          ? page.querySelector("figcaption").offsetHeight
-          : 0;
-
-        let finalHeight = Math.abs(pageHeight - captionHeight);
-        img.style.height = `${finalHeight - 34}px`;
-        img.style.maxWidth = "100%";
-        img.style.width = "auto";
-        img.style.objectFit = "contain";
-        // img.style.objectPosition= "left bottom"
-      } else if (figureHeight > pageHeight) {
-        //reduce img.
-        let img = page.querySelector("img");
-
-        // img.style.height = `${img.offsetHeight}px`;
-        let captionHeight = page.querySelector("figcaption")
-          ? page.querySelector("figcaption").offsetHeight
-          : 0;
-
-        let finalHeight = Math.abs(pageHeight - captionHeight);
-
-        img.style.height = `${finalHeight - 34}px`;
-        // img.style.width = `auto`;
-        img.style.margin = " 0 auto";
-        img.style.display = "block";
-        //check if the image is out of the page
-        //reduce the image size
-      }
-    }
-
-    //set all page filler as grid
-    page.classList.add("page-grid");
-  });
-}
-
-async function checkHeight(node, security = 40) {
+async function checkHeight(node, security = 40, putthatfirst) {
   if (
     node.nodeType !== Node.ELEMENT_NODE ||
     !node.classList.contains(fillPageClass)
@@ -636,21 +517,27 @@ async function checkHeight(node, security = 40) {
     return;
   }
 
+  //TODO: check for previous block
+
   const nodeHeight = await getHeightOfHiddenElement(node);
 
   const prevSibling = node.previousElementSibling;
 
+  //if there is no element previously
   if (!prevSibling) return;
 
+  // if the previousSibling has a fillpageClass, push the element to the previous block and do nothing?
   const prevElement = prevSibling.dataset.ref
     ? document.querySelector(`[data-ref="${prevSibling.dataset.ref}"]`)
     : prevSibling;
 
+  //if there  is no element before
   if (!prevElement) return;
 
   const page = prevElement.closest(".pagedjs_page_content");
-
-  if (!page) return;
+  let pageHeight = page.getBoundingClientRect().height;
+  // if there is no last page, stop (even if it shouldn’t )
+  if (!page) return console.log("il n’y a pas de dernière page");
 
   const prevBottom = prevElement.getBoundingClientRect().bottom;
   //add margins to the element to make sure it will be fine
@@ -666,16 +553,43 @@ async function checkHeight(node, security = 40) {
   const remainingSpace = pageBottom - prevBottom - security;
   console.log(nodeHeight, remainingSpace, nodeHeight < remainingSpace);
 
-  if (nodeHeight < remainingSpace) {
+  if (nodeHeight / pageHeight > 0.65) {
+    //remove the node, we’re gonna put it on its own page when the time is right
+    node.classList.add("needFullPage");
+    putthatfirst.push(node);
+    node.remove();
+  } else if (nodeHeight < remainingSpace) {
     node.style.display = "block";
     node.classList.remove(fillPageClass);
     node.classList.add("keep");
     // Force the browser to calculate the new geometry.
     node.getBoundingClientRect();
   } else {
-    // node.style.display = "none";
-    // console.log("tamere");
-    // node.remove();
-    // //keep goin, remove the thing from the flow
+    putthatfirst.push(node);
+    console.log(putthatfirst);
+    node.remove();
+    //move it to the next page and fix things
+    // keep the element on the page: do nothing about it
   }
+}
+
+async function putElementOnItsOwnPage(el, chunker) {
+  //  create a new page
+  const newpage = await chunker.addPage();
+
+  // emulate the beforepage lyout to add the page to the flow pagedjs is waiting for
+  await chunker.hooks.beforePageLayout.trigger(
+    newpage,
+    undefined,
+    undefined,
+    chunker,
+  );
+
+  // tell pagedjs that a new page has been set
+  chunker.emit("page", newpage);
+
+  newpage.element.classList.add("pagedjs_pagedjs-filler_page");
+  newpage.element
+    .querySelector(".pagedjs_page_content")
+    .insertAdjacentElement("beforeend", el);
 }
