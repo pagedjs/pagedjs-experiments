@@ -90,7 +90,7 @@ class fillpage extends Paged.Handler {
   async finalizePage(pageFragment, oldpage) {
     //check here if you can fit the first 2 or 3 element on the page and you create a page with all of them, otherwise,do nothing
 
-    if (
+    while (
       this.putThatFirst.length > 0 &&
       this.putThatFirst[0].classList.contains("needFullPage")
     ) {
